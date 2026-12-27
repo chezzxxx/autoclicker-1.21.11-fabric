@@ -12,19 +12,22 @@ public class AutoClickerClient implements ClientModInitializer {
     public static AutoClicker INSTANCE;
     private static KeyBinding toggleKey;
     private static KeyBinding settingsKey;
+    private static KeyBinding.Category CATEGORY;
 
     @Override
     public void onInitializeClient() {
         INSTANCE = new AutoClicker();
         INSTANCE.loadConfig();
 
+        CATEGORY = KeyBinding.Category.create(Text.translatable("category.autoclicker"));
+
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.autoclicker.toggle", InputUtil.Type.KEYSYM,
-            GLFW.GLFW_KEY_F, "category.autoclicker"));
+            GLFW.GLFW_KEY_F, CATEGORY));
 
         settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.autoclicker.settings", InputUtil.Type.KEYSYM,
-            GLFW.GLFW_KEY_G, "category.autoclicker"));
+            GLFW.GLFW_KEY_G, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleKey.wasPressed()) {
