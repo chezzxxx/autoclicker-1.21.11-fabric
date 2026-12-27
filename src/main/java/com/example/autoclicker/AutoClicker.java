@@ -1,11 +1,12 @@
 package com.example.autoclicker;
 
+import com.example.autoclicker.mixin.MinecraftClientAccessor;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.mob.Enemy;
+import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 
@@ -90,7 +91,7 @@ public class AutoClicker {
         Entity target = client.targetedEntity;
         if (target == null) return true;
         if (target instanceof PlayerEntity) return attackAllies;
-        if (target instanceof Enemy) return attackHostile;
+        if (target instanceof HostileEntity) return attackHostile;
         if (target instanceof MobEntity) return attackPassive;
         return true;
     }
