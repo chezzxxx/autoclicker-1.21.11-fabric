@@ -19,7 +19,7 @@ public class AutoClickerClient implements ClientModInitializer {
         INSTANCE = new AutoClicker();
         INSTANCE.loadConfig();
 
-        CATEGORY = KeyBinding.Category.create(Text.translatable("category.autoclicker"));
+        CATEGORY = KeyBinding.Category.create("autoclicker");
 
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.autoclicker.toggle", InputUtil.Type.KEYSYM,
