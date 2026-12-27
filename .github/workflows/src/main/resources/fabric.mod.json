@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "autoclicker",
+  "version": "${version}",
+  "name": "AutoClicker",
+  "description": "Randomized LMB autoclicker 7-12 CPS",
+  "authors": ["lab"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.autoclicker.AutoClickerClient"] },
+  "mixins": [{ "config": "autoclicker.mixins.json", "environment": "client" }],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.11"
+  }
+}
