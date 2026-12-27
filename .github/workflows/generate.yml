@@ -1,0 +1,453 @@
+name: Generate Project Files
+
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write project files
+        run: |
+          mkdir -p src/main/java/com/example/autoclicker/mixin
+          mkdir -p src/main/resources/assets/autoclicker/lang
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          rootProject.name = 'autoclicker'
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2G
+          org.gradle.parallel=true
+
+          minecraft_version=1.21.11
+          yarn_mappings=1.21.11+build.1
+          loader_version=0.16.10
+          fabric_version=0.115.0+1.21.11
+
+          mod_version=1.0.0
+          maven_group=com.example
+          archives_base_name=autoclicker
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'fabric-loom' version '1.9-SNAPSHOT'
+          }
+
+          version = project.mod_version
+          group = project.maven_group
+          base { archivesName = project.archives_base_name }
+
+          repositories { mavenCentral() }
+
+          dependencies {
+              minecraft "com.mojang:minecraft:${project.minecraft_version}"
+              mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+              modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+              modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+          }
+
+          processResources {
+              inputs.property "version", project.version
+              filesMatching("fabric.mod.json") { expand "version": project.version }
+          }
+
+          tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+
+          java {
+              sourceCompatibility = JavaVersion.VERSION_21
+              targetCompatibility = JavaVersion.VERSION_21
+          }
+          EOF
+
+          cat > src/main/resources/fabric.mod.json <<'EOF'
+          {
+            "schemaVersion": 1,
+            "id": "autoclicker",
+            "version": "${version}",
+            "name": "AutoClicker",
+            "description": "Randomized LMB autoclicker 7-12 CPS",
+            "authors": ["lab"],
+            "license": "MIT",
+            "environment": "client",
+            "entrypoints": { "client": ["com.example.autoclicker.AutoClickerClient"] },
+            "mixins": [{ "config": "autoclicker.mixins.json", "environment": "client" }],
+            "depends": {
+              "fabricloader": ">=0.16.0",
+              "fabric-api": "*",
+              "minecraft": "~1.21.11"
+            }
+          }
+          EOF
+
+          cat > src/main/resources/autoclicker.mixins.json <<'EOF'
+          {
+            "required": true,
+            "package": "com.example.autoclicker.mixin",
+            "compatibilityLevel": "JAVA_21",
+            "client": ["MinecraftClientMixin", "MinecraftClientAccessor"],
+            "injectors": { "defaultRequire": 1 }
+          }
+          EOF
+
+          cat > src/main/resources/assets/autoclicker/lang/en_us.json <<'EOF'
+          {
+            "key.autoclicker.toggle": "Toggle AutoClicker",
+            "key.autoclicker.settings": "Open Settings",
+            "category.autoclicker": "AutoClicker",
+            "autoclicker.screen.title": "AutoClicker Settings",
+            "autoclicker.option.attackPassive": "Attack Passive Mobs",
+            "autoclicker.option.attackAllies": "Attack Players",
+            "autoclicker.option.attackHostile": "Attack Hostile Mobs",
+            "autoclicker.option.onlyFullCooldown": "Only Full Cooldown",
+            "autoclicker.option.on": "ON",
+            "autoclicker.option.off": "OFF",
+            "autoclicker.button.done": "Done"
+          }
+          EOF
+
+          cat > src/main/resources/assets/autoclicker/lang/ru_ru.json <<'EOF'
+          {
+            "key.autoclicker.toggle": "Переключить автокликер",
+            "key.autoclicker.settings": "Открыть настройки",
+            "category.autoclicker": "Автокликер",
+            "autoclicker.screen.title": "Настройки автокликера",
+            "autoclicker.option.attackPassive": "Удары по мирным мобам",
+            "autoclicker.option.attackAllies": "Удары по игрокам",
+            "autoclicker.option.attackHostile": "Удары по враждебным мобам",
+            "autoclicker.option.onlyFullCooldown": "Только при полном замахе",
+            "autoclicker.option.on": "ВКЛ",
+            "autoclicker.option.off": "ВЫКЛ",
+            "autoclicker.button.done": "Готово"
+          }
+          EOF
+
+          cat > src/main/java/com/example/autoclicker/AutoClickerClient.java <<'EOF'
+          package com.example.autoclicker;
+
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+          import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+          import net.minecraft.client.option.KeyBinding;
+          import net.minecraft.client.util.InputUtil;
+          import net.minecraft.text.Text;
+          import org.lwjgl.glfw.GLFW;
+
+          public class AutoClickerClient implements ClientModInitializer {
+              public static AutoClicker INSTANCE;
+              private static KeyBinding toggleKey;
+              private static KeyBinding settingsKey;
+
+              @Override
+              public void onInitializeClient() {
+                  INSTANCE = new AutoClicker();
+                  INSTANCE.loadConfig();
+
+                  toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                      "key.autoclicker.toggle", InputUtil.Type.KEYSYM,
+                      GLFW.GLFW_KEY_F, "category.autoclicker"));
+
+                  settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                      "key.autoclicker.settings", InputUtil.Type.KEYSYM,
+                      GLFW.GLFW_KEY_G, "category.autoclicker"));
+
+                  ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                      while (toggleKey.wasPressed()) {
+                          if (client.currentScreen == null) {
+                              INSTANCE.toggle();
+                              if (client.player != null) {
+                                  client.player.sendMessage(
+                                      Text.literal("[AC] " + (INSTANCE.enabled ? "ON" : "OFF")), true);
+                              }
+                          }
+                      }
+                      while (settingsKey.wasPressed()) {
+                          if (client.currentScreen == null) {
+                              client.setScreen(new SettingsScreen(null));
+                          }
+                      }
+                      INSTANCE.tick(client);
+                  });
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/autoclicker/AutoClicker.java <<'EOF'
+          package com.example.autoclicker;
+
+          import com.google.gson.Gson;
+          import com.google.gson.GsonBuilder;
+          import net.fabricmc.loader.api.FabricLoader;
+          import net.minecraft.client.MinecraftClient;
+          import net.minecraft.entity.Entity;
+          import net.minecraft.entity.mob.Enemy;
+          import net.minecraft.entity.mob.MobEntity;
+          import net.minecraft.entity.player.PlayerEntity;
+
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import java.util.concurrent.Executors;
+          import java.util.concurrent.ScheduledExecutorService;
+          import java.util.concurrent.ThreadLocalRandom;
+          import java.util.concurrent.TimeUnit;
+
+          public class AutoClicker {
+              public volatile boolean enabled = false;
+              public volatile boolean attackPassive = true;
+              public volatile boolean attackAllies = false;
+              public volatile boolean attackHostile = true;
+              public volatile boolean onlyFullCooldown = false;
+              public volatile double minCps = 7.0;
+              public volatile double maxCps = 12.0;
+
+              private static final ThreadLocal<Boolean> INTERNAL_CALL =
+                  ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+              private static final Path CONFIG_PATH =
+                  FabricLoader.getInstance().getConfigDir().resolve("autoclicker.json");
+              private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+              private final ScheduledExecutorService scheduler =
+                  Executors.newSingleThreadScheduledExecutor(r -> {
+                      Thread t = new Thread(r, "autoclicker-loop");
+                      t.setDaemon(true);
+                      return t;
+                  });
+
+              private volatile boolean running = false;
+
+              public void toggle() {
+                  enabled = !enabled;
+                  if (enabled && !running) { running = true; loop(); }
+              }
+
+              private void loop() {
+                  if (!running || !enabled) { running = false; return; }
+                  if (!shouldFire()) {
+                      scheduler.schedule(this::loop, 50, TimeUnit.MILLISECONDS);
+                      return;
+                  }
+                  long delayNanos = randomIntervalNanos();
+                  scheduler.schedule(() -> {
+                      MinecraftClient c = MinecraftClient.getInstance();
+                      if (c != null) {
+                          c.execute(() -> { if (shouldFire()) fireInternal(c); });
+                      }
+                      loop();
+                  }, delayNanos, TimeUnit.NANOSECONDS);
+              }
+
+              private boolean shouldFire() {
+                  MinecraftClient client = MinecraftClient.getInstance();
+                  if (client == null || client.player == null || client.world == null) return false;
+                  if (client.currentScreen != null) return false;
+                  if (!client.options.attackKey.isPressed()) return false;
+                  return true;
+              }
+
+              private static void fireInternal(MinecraftClient client) {
+                  INTERNAL_CALL.set(Boolean.TRUE);
+                  try {
+                      ((MinecraftClientAccessor) client).autoclicker$invokeDoAttack();
+                  } finally {
+                      INTERNAL_CALL.set(Boolean.FALSE);
+                  }
+              }
+
+              public static boolean isInternalCall() { return INTERNAL_CALL.get(); }
+
+              public boolean canAttack(MinecraftClient client) {
+                  if (client == null || client.player == null) return false;
+                  if (onlyFullCooldown) {
+                      float progress = client.player.getAttackCooldownProgress(0.0f);
+                      if (progress < 0.95f) return false;
+                  }
+                  Entity target = client.targetedEntity;
+                  if (target == null) return true;
+                  if (target instanceof PlayerEntity) return attackAllies;
+                  if (target instanceof Enemy) return attackHostile;
+                  if (target instanceof MobEntity) return attackPassive;
+                  return true;
+              }
+
+              private long randomIntervalNanos() {
+                  double cps = minCps + (maxCps - minCps) * ThreadLocalRandom.current().nextDouble();
+                  if (ThreadLocalRandom.current().nextDouble() < 0.02) cps *= 0.7;
+                  double intervalMs = 1000.0 / cps;
+                  double jitter = (ThreadLocalRandom.current().nextDouble() - 0.5) * 6.0;
+                  return (long) ((intervalMs + jitter) * 1_000_000L);
+              }
+
+              public void tick(MinecraftClient client) {}
+
+              public void saveConfig() {
+                  try {
+                      Files.createDirectories(CONFIG_PATH.getParent());
+                      ConfigData data = new ConfigData();
+                      data.attackPassive = attackPassive;
+                      data.attackAllies = attackAllies;
+                      data.attackHostile = attackHostile;
+                      data.onlyFullCooldown = onlyFullCooldown;
+                      data.minCps = minCps;
+                      data.maxCps = maxCps;
+                      Files.writeString(CONFIG_PATH, GSON.toJson(data));
+                  } catch (Exception ignored) {}
+              }
+
+              public void loadConfig() {
+                  if (!Files.exists(CONFIG_PATH)) return;
+                  try {
+                      ConfigData data = GSON.fromJson(Files.readString(CONFIG_PATH), ConfigData.class);
+                      if (data == null) return;
+                      attackPassive = data.attackPassive;
+                      attackAllies = data.attackAllies;
+                      attackHostile = data.attackHostile;
+                      onlyFullCooldown = data.onlyFullCooldown;
+                      if (data.minCps > 0) minCps = data.minCps;
+                      if (data.maxCps >= minCps) maxCps = data.maxCps;
+                  } catch (Exception ignored) {}
+              }
+
+              static class ConfigData {
+                  boolean attackPassive = true;
+                  boolean attackAllies = false;
+                  boolean attackHostile = true;
+                  boolean onlyFullCooldown = false;
+                  double minCps = 7.0;
+                  double maxCps = 12.0;
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/autoclicker/SettingsScreen.java <<'EOF'
+          package com.example.autoclicker;
+
+          import net.minecraft.client.gui.screen.Screen;
+          import net.minecraft.client.gui.widget.ButtonWidget;
+          import net.minecraft.text.MutableText;
+          import net.minecraft.text.Text;
+          import java.util.function.Consumer;
+          import java.util.function.Supplier;
+
+          public class SettingsScreen extends Screen {
+              private final Screen parent;
+
+              public SettingsScreen(Screen parent) {
+                  super(Text.translatable("autoclicker.screen.title"));
+                  this.parent = parent;
+              }
+
+              @Override
+              protected void init() {
+                  AutoClicker ac = AutoClickerClient.INSTANCE;
+                  int bw = 220, bh = 20;
+                  int x = width / 2 - bw / 2;
+                  int y = height / 2 - 80;
+
+                  addDrawableChild(makeToggle("autoclicker.option.attackPassive", x, y, bw, bh,
+                      () -> ac.attackPassive, v -> ac.attackPassive = v));
+                  y += 24;
+                  addDrawableChild(makeToggle("autoclicker.option.attackAllies", x, y, bw, bh,
+                      () -> ac.attackAllies, v -> ac.attackAllies = v));
+                  y += 24;
+                  addDrawableChild(makeToggle("autoclicker.option.attackHostile", x, y, bw, bh,
+                      () -> ac.attackHostile, v -> ac.attackHostile = v));
+                  y += 24;
+                  addDrawableChild(makeToggle("autoclicker.option.onlyFullCooldown", x, y, bw, bh,
+                      () -> ac.onlyFullCooldown, v -> ac.onlyFullCooldown = v));
+                  y += 40;
+
+                  addDrawableChild(ButtonWidget.builder(
+                      Text.translatable("autoclicker.button.done"), b -> close())
+                      .dimensions(width / 2 - 100, y, 200, 20).build());
+              }
+
+              private ButtonWidget makeToggle(String key, int x, int y, int w, int h,
+                                              Supplier<Boolean> getter, Consumer<Boolean> setter) {
+                  return ButtonWidget.builder(buildLabel(key, getter.get()), b -> {
+                      setter.accept(!getter.get());
+                      b.setMessage(buildLabel(key, getter.get()));
+                  }).dimensions(x, y, w, h).build();
+              }
+
+              private MutableText buildLabel(String key, boolean v) {
+                  return Text.translatable(key).append(": ")
+                      .append(Text.translatable(v ? "autoclicker.option.on" : "autoclicker.option.off"));
+              }
+
+              @Override
+              public void close() {
+                  AutoClickerClient.INSTANCE.saveConfig();
+                  if (client != null) client.setScreen(parent);
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/autoclicker/mixin/MinecraftClientAccessor.java <<'EOF'
+          package com.example.autoclicker.mixin;
+
+          import net.minecraft.client.MinecraftClient;
+          import org.spongepowered.asm.mixin.Mixin;
+          import org.spongepowered.asm.mixin.gen.Invoker;
+
+          @Mixin(MinecraftClient.class)
+          public interface MinecraftClientAccessor {
+              @Invoker("doAttack")
+              void autoclicker$invokeDoAttack();
+          }
+          EOF
+
+          cat > src/main/java/com/example/autoclicker/mixin/MinecraftClientMixin.java <<'EOF'
+          package com.example.autoclicker.mixin;
+
+          import com.example.autoclicker.AutoClicker;
+          import com.example.autoclicker.AutoClickerClient;
+          import net.minecraft.client.MinecraftClient;
+          import org.spongepowered.asm.mixin.Mixin;
+          import org.spongepowered.asm.mixin.injection.At;
+          import org.spongepowered.asm.mixin.injection.Inject;
+          import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+          @Mixin(MinecraftClient.class)
+          public class MinecraftClientMixin {
+              @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
+              private void autoclicker$onAttack(CallbackInfo ci) {
+                  AutoClicker ac = AutoClickerClient.INSTANCE;
+                  if (ac == null) return;
+                  MinecraftClient client = (MinecraftClient) (Object) this;
+
+                  if (AutoClicker.isInternalCall()) {
+                      if (!ac.canAttack(client)) { ci.cancel(); return; }
+                      if (!ac.onlyFullCooldown) client.attackCooldown = 0;
+                      return;
+                  }
+
+                  if (!ac.enabled) return;
+                  if (client.player == null) return;
+                  if (client.currentScreen != null) return;
+                  if (!client.options.attackKey.isPressed()) return;
+                  ci.cancel();
+              }
+          }
+          EOF
+
+      - name: Commit files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Generate project files"
+          git push
