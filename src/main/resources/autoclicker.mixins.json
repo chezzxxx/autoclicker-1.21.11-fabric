@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.example.autoclicker.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MinecraftClientMixin", "MinecraftClientAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

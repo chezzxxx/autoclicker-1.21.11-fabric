@@ -1,0 +1,13 @@
+{
+  "key.autoclicker.toggle": "Переключить автокликер",
+  "key.autoclicker.settings": "Открыть настройки",
+  "category.autoclicker": "Автокликер",
+  "autoclicker.screen.title": "Настройки автокликера",
+  "autoclicker.option.attackPassive": "Удары по мирным мобам",
+  "autoclicker.option.attackAllies": "Удары по игрокам",
+  "autoclicker.option.attackHostile": "Удары по враждебным мобам",
+  "autoclicker.option.onlyFullCooldown": "Только при полном замахе",
+  "autoclicker.option.on": "ВКЛ",
+  "autoclicker.option.off": "ВЫКЛ",
+  "autoclicker.button.done": "Готово"
+}

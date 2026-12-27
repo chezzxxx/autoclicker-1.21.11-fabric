@@ -1,0 +1,13 @@
+{
+  "key.autoclicker.toggle": "Toggle AutoClicker",
+  "key.autoclicker.settings": "Open Settings",
+  "category.autoclicker": "AutoClicker",
+  "autoclicker.screen.title": "AutoClicker Settings",
+  "autoclicker.option.attackPassive": "Attack Passive Mobs",
+  "autoclicker.option.attackAllies": "Attack Players",
+  "autoclicker.option.attackHostile": "Attack Hostile Mobs",
+  "autoclicker.option.onlyFullCooldown": "Only Full Cooldown",
+  "autoclicker.option.on": "ON",
+  "autoclicker.option.off": "OFF",
+  "autoclicker.button.done": "Done"
+}
